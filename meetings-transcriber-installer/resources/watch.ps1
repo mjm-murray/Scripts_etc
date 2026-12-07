@@ -89,18 +89,23 @@ function Invoke-Transcribe {
 
 Write-Log "Watcher starting. Folder=$Folder Config=$ConfigPath (loaded: $(Test-Path -LiteralPath $ConfigPath))"
 
-# Process any existing un-transcribed MP4s at startup.
-Get-ChildItem -LiteralPath $Folder -Filter *.mp4 -File -ErrorAction SilentlyContinue |
+# Video/audio extensions to transcribe.
+$mediaExts = @('.mp4', '.mkv', '.m4a', '.mp3', '.wav', '.flac', '.ogg')
+
+# Process any existing un-transcribed media files at startup.
+Get-ChildItem -LiteralPath $Folder -File -ErrorAction SilentlyContinue |
+    Where-Object { $mediaExts -contains $_.Extension.ToLower() } |
     ForEach-Object { Invoke-Transcribe -Mp4Path $_.FullName }
 
 $fsw = New-Object System.IO.FileSystemWatcher
 $fsw.Path = $Folder
-$fsw.Filter = '*.mp4'
+$fsw.Filter = '*.*'
 $fsw.IncludeSubdirectories = $false
 $fsw.NotifyFilter = [System.IO.NotifyFilters]'FileName, LastWrite, Size'
 
 $action = {
     $p = $Event.SourceEventArgs.FullPath
+    if ($mediaExts -notcontains [System.IO.Path]::GetExtension($p).ToLower()) { return }
     try { Invoke-Transcribe -Mp4Path $p } catch { Write-Log "Handler error: $($_.Exception.Message)" }
 }
 

@@ -137,7 +137,8 @@ $NumLock::
 ::/*z::94110
 
 ;---------- Teams mute/camera toggles -----------
-#Requires AutoHotkey v2.0
+
+/* COMMENTED OUT
 
 FindBestTeamsWindow() {
     hwndFound := 0
@@ -229,12 +230,12 @@ ShowNotify(keysOrStatus) {
     else
         TrayTip("Microsoft Teams", "Action sent", 2)
 }
-
+*/
 
 ;---------SHUTDOWN------------
 ; --- Function to run PowerShell close-all script ---
 runCloseAll() {
-    ps1 := "C:\Users\mjmmu\Documents\Scripts_etc\AutoHotkey\CloseAll.ps1"
+    ps1 := "C:\Users\mmurray\Documents\GitHub\Scripts_etc\CloseAll.ps1"
     if !FileExist(ps1) {
         MsgBox "Could not find " ps1, "Error"
         return
@@ -253,7 +254,7 @@ runCloseAll() {
 
 ; --- Win + Shift + E ---
 #+e:: {
-    psScript := "C:\Users\mjmmu\Documents\Scripts_etc\AutoHotkey\restart_explorer.ps1"
+    psScript := "C:\Users\mmurray\Documents\GitHub\Scripts_etc\restart_explorer.ps1"
     Run('powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' psScript '"', , "Hide")
 }
 
@@ -268,6 +269,8 @@ runCloseAll() {
     ; Only the PowerShell window is hidden; Settings must stay visible for UI Automation.
     Run('powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' ps1 '"', , "Hide")
 }
+
+
 
 
 /*

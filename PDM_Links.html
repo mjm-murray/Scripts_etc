@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDM Links</title>
+<style>
+  :root { --bg:#fff; --fg:#1d2433; --muted:#6b7280; --line:#e2e5eb; --accent:#1f6feb; --row:#f5f7fb; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171f; --fg:#e6e9ef; --muted:#98a1b3; --line:#2a3040; --accent:#5b9dff; --row:#1c2130; } }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:16px; background:var(--bg); color:var(--fg); font:14px/1.4 system-ui, Segoe UI, sans-serif; }
+  h1 { font-size:18px; margin:0 0 12px; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  input, button { font:inherit; color:inherit; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 10px; }
+  button { cursor:pointer; } button:hover { border-color:var(--accent); }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  #filter { flex:1; min-width:180px; }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; color:var(--muted); font-weight:500; padding:6px 8px; border-bottom:1px solid var(--line); }
+  td { padding:8px; border-bottom:1px solid var(--line); vertical-align:top; word-break:break-all; }
+  tr:hover td { background:var(--row); }
+  td a { color:var(--accent); font-weight:600; text-decoration:none; word-break:normal; }
+  td a:hover { text-decoration:underline; }
+  .link { color:var(--muted); font-size:12px; }
+  .act { white-space:nowrap; text-align:right; } .act button { padding:2px 8px; font-size:12px; }
+  form { display:grid; grid-template-columns:70px 1fr; gap:8px; margin:0 0 16px; padding:12px; border:1px solid var(--line); border-radius:8px; }
+  form[hidden] { display:none; } form label { align-self:center; }
+  form .btns { grid-column:2; display:flex; gap:8px; }
+  .empty { color:var(--muted); padding:24px 8px; }
+  .hint { color:var(--muted); font-size:12px; margin-top:16px; }
+</style>
+</head>
+<body>
+<h1>PDM Links</h1>
+<div class="bar">
+  <input id="filter" type="search" placeholder="Filter…" autofocus>
+  <button class="primary" id="add">Add</button>
+  <button id="paste">Add from clipboard</button>
+  <button id="export">Export</button>
+  <button id="import">Import</button>
+  <input id="file" type="file" accept=".json" hidden>
+</div>
+<form id="form" hidden>
+  <label for="fName">Name</label><input id="fName">
+  <label for="fLink">Link</label><input id="fLink" placeholder="C:\Vault\Project\part.SLDPRT  or  conisio://Vault/documents?documentid=123&objecttype=1">
+  <label for="fNotes">Notes</label><input id="fNotes">
+  <div class="btns"><button class="primary" type="submit">Save</button><button type="button" id="cancel">Cancel</button></div>
+</form>
+<table>
+  <thead><tr><th>Name</th><th>Link</th><th>Notes</th><th></th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<div class="hint">Vault paths open via the pdmopen: helper &mdash; run PDMOpen\Install-PDMOpen.ps1 once. Link = vault file path, or a PDM link (File Explorer: right-click vault file &rarr; PDM &rarr; Copy Link). Data is saved in this browser; use Export to back up or move it. Keep this file in one place &mdash; moving it creates a separate list.</div>
+
+<script>
+const KEY = 'pdmLinks.v1';
+let items = [];
+try { items = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) {}
+let editing = -1;
+const $ = id => document.getElementById(id);
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) { alert('Could not save to browser storage; use Export.'); } }
+
+function href(link) {
+  link = link.trim();
+  if (/^[a-z][a-z0-9+.-]+:\/\//i.test(link)) return link;           // conisio://, http://, file://
+  // Local/UNC paths: browsers can't launch files, so go through the pdmopen: helper (see PDMOpen\Install-PDMOpen.ps1)
+  return 'pdmopen:?p=' + encodeURIComponent(link);
+}
+function nameFrom(link) { return /^[a-z]+:\/\//i.test(link) ? link : link.split(/[\\/]/).pop(); }
+
+function render() {
+  const f = $('filter').value.toLowerCase();
+  const tb = $('rows'); tb.innerHTML = '';
+  let shown = 0;
+  items.forEach((it, i) => {
+    if (f && !(it.name + ' ' + it.link + ' ' + it.notes).toLowerCase().includes(f)) return;
+    shown++;
+    const tr = tb.insertRow();
+    const a = document.createElement('a'); a.href = href(it.link); a.textContent = it.name || it.link;
+    tr.insertCell().appendChild(a);
+    const l = tr.insertCell(); l.className = 'link'; l.textContent = it.link;
+    tr.insertCell().textContent = it.notes || '';
+    const act = tr.insertCell(); act.className = 'act';
+    for (const [t, fn] of [['Copy', () => navigator.clipboard.writeText(it.link)], ['Edit', () => openForm(i)], ['Delete', () => { if (confirm('Delete "' + it.name + '"?')) { items.splice(i, 1); save(); render(); } }]]) {
+      const b = document.createElement('button'); b.textContent = t; b.onclick = fn; act.append(b, ' ');
+    }
+  });
+  if (!shown) { const td = tb.insertRow().insertCell(); td.colSpan = 4; td.className = 'empty'; td.textContent = items.length ? 'No matches.' : 'No links yet. Click Add.'; }
+}
+
+function openForm(i, prefill) {
+  editing = i;
+  const it = i >= 0 ? items[i] : (prefill || { name: '', link: '', notes: '' });
+  $('fName').value = it.name; $('fLink').value = it.link; $('fNotes').value = it.notes;
+  $('form').hidden = false; $('fLink').focus();
+}
+
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const link = $('fLink').value.trim().replace(/^"|"$/g, '');
+  if (!link) return;
+  const it = { name: $('fName').value.trim() || nameFrom(link), link, notes: $('fNotes').value.trim() };
+  if (editing >= 0) items[editing] = it; else items.push(it);
+  save(); $('form').hidden = true; render();
+};
+$('cancel').onclick = () => $('form').hidden = true;
+$('add').onclick = () => openForm(-1);
+$('paste').onclick = async () => {
+  try {
+    const t = (await navigator.clipboard.readText()).trim().replace(/^"|"$/g, '');
+    openForm(-1, { name: t ? nameFrom(t) : '', link: t, notes: '' });
+  } catch (e) { openForm(-1); }
+};
+$('filter').oninput = render;
+$('export').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' }));
+  a.download = 'pdm_links.json'; a.click();
+};
+$('import').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  try {
+    const data = JSON.parse(await e.target.files[0].text());
+    if (!Array.isArray(data)) throw 0;
+    items = items.concat(data.filter(d => d && d.link).map(d => ({ name: d.name || nameFrom(d.link), link: d.link, notes: d.notes || '' })));
+    save(); render();
+  } catch (err) { alert('Not a valid export file.'); }
+  e.target.value = '';
+};
+render();
+</script>
+</body>
+</html>

@@ -36,13 +36,16 @@ if (Test-Path -LiteralPath $transcript) {
     $tmp = Join-Path $env:TEMP ("whisper_" + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tmp -Force | Out-Null
     try {
+        $env:PYTHONUTF8 = '1'; $env:PYTHONIOENCODING = 'utf-8'  # whisper prints segments; cp1252 console crashes on non-ASCII
+        $ErrorActionPreference = 'Continue'  # python warnings/progress on stderr must not abort
         & python -m whisper `
             $file.FullName `
             --model $Model `
             --language $Language `
             --output_format txt `
             --output_dir $tmp `
-            --fp16 False
+            --fp16 False 2>&1 | ForEach-Object { Write-Host "$_" }
+        $ErrorActionPreference = 'Stop'
         if ($LASTEXITCODE -ne 0) { throw "whisper exited with code $LASTEXITCODE" }
 
         $produced = Join-Path $tmp "$stem.txt"
